@@ -25,8 +25,12 @@ import { ServerUP } from '@utils/server-up';
 import axios from 'axios';
 import compression from 'compression';
 import cors from 'cors';
+import { createHash } from 'crypto';
 import express, { json, NextFunction, Request, Response, urlencoded } from 'express';
 import { join } from 'path';
+
+// Square Cloud: sha256 of the global API key published in the project.zip of releases v1.0.0 to v1.1.0.
+const PUBLISHED_API_KEY_SHA256 = '52a8db81739d42fa20348b648053c582902105ae3ca05024fbc58ad7c1605a93';
 
 async function initWA() {
   await waMonitor.loadInstance();
@@ -34,6 +38,17 @@ async function initWA() {
 
 async function bootstrap() {
   const logger = new Logger('SERVER');
+
+  // Square Cloud: never start with an empty key (Evolution falls back to a public default), a short one or the
+  // published one.
+  const apiKey = configService.get<Auth>('AUTHENTICATION').API_KEY.KEY;
+  if (apiKey.length < 32 || createHash('sha256').update(apiKey).digest('hex') === PUBLISHED_API_KEY_SHA256) {
+    logger.error(
+      'AUTHENTICATION_API_KEY must be your own random key with at least 32 characters (e.g. openssl rand -hex 32). Evolution API will not start without it.',
+    );
+    process.exit(1);
+  }
+
   const app = express();
 
   let providerFiles: ProviderFiles = null;
@@ -47,19 +62,20 @@ async function bootstrap() {
   await prismaRepository.onModuleInit();
 
   app.use(
-    cors({
-      origin(requestOrigin, callback) {
-        const { ORIGIN } = configService.get<Cors>('CORS');
-        if (ORIGIN.includes('*')) {
-          return callback(null, true);
-        }
-        if (ORIGIN.indexOf(requestOrigin) !== -1) {
-          return callback(null, true);
-        }
+    // Square Cloud: requests without an Origin header (servers, n8n, curl, page loads) and the manager served by this
+    // same host always pass, so CORS_ORIGIN only has to list the other browser origins.
+    cors((req, callback) => {
+      const { ORIGIN, METHODS, CREDENTIALS } = configService.get<Cors>('CORS');
+      const requestOrigin = req.headers.origin;
+      const allowed =
+        !requestOrigin ||
+        ORIGIN.includes('*') ||
+        ORIGIN.includes(requestOrigin) ||
+        requestOrigin === `https://${req.headers.host}`;
+      if (!allowed) {
         return callback(new Error('Not allowed by CORS'));
-      },
-      methods: [...configService.get<Cors>('CORS').METHODS],
-      credentials: configService.get<Cors>('CORS').CREDENTIALS,
+      }
+      return callback(null, { origin: true, methods: [...METHODS], credentials: CREDENTIALS });
     }),
     urlencoded({ extended: true, limit: '136mb' }),
     json({ limit: '136mb' }),

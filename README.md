@@ -1,6 +1,8 @@
 # 🔗 Square Cloud Evolution API
 ## Host Evolution API on Square Cloud ☁️
 
+**English** | [Português](README.pt-BR.md)
+
 > 🌐 Easily host your Evolution API on Square Cloud and create powerful chat automations with it.
 
 ---
@@ -8,6 +10,8 @@
 ## 🚀 How to host this project on Square Cloud
 
 New to Square Cloud? Follow these steps in order. Evolution API needs a PostgreSQL database, so besides the upload you will create the database and prepare the project on your computer.
+
+> 💡 **Installing from the template catalog in the Square Cloud dashboard?** The dashboard generates the API key for you and shows it once at the end of the installation: save it. The steps below are for uploading the `project.zip` yourself.
 
 ### 1️⃣ Create your Square Cloud account
 
@@ -34,36 +38,30 @@ Evolution API needs **3 GB of RAM** and a PostgreSQL database: choose the **[Sta
 2. Put the `client-identity.p12` file in the extracted folder.
 3. Open the `.env` file and set:
    - `DATABASE_CONNECTION_URI`: your database URL, ending with `?sslmode=require&sslidentity=client-identity.p12&sslpassword=<export password>`
-   - `SERVER_URL`: `https://<subdomain>.squareweb.app`, with the subdomain you will use in step 6, for example `https://my-evolution-api.squareweb.app`
-   - `AUTHENTICATION_API_KEY`: a long random value only you know. The one in the file is public, so always replace it.
+   - `AUTHENTICATION_API_KEY`: your own random key, with 32 characters or more. It controls every WhatsApp instance, so never reuse a key from an example or a tutorial. Generate one with OpenSSL:
+     ```bash
+     openssl rand -hex 32
+     ```
+     Evolution API refuses to start while this key is empty, shorter than 32 characters or a key published in an example file.
+4. Leave `SERVER_URL` and `CORS_ORIGIN` as they are: on upload, the dashboard puts your subdomain in place of `{random-hash}-evoapi`. If you deploy another way, write `https://<subdomain>.squareweb.app` in both.
 
-### 5️⃣ Create the database tables
+### 5️⃣ Upload it to Square Cloud
 
-Install [Node.js 24](https://nodejs.org/) on your computer. Then, in the extracted folder, run:
-
-```bash
-npm install
-npm run db:deploy        # on Windows: npm run db:deploy:win
-```
-
-### 6️⃣ Upload it to Square Cloud
-
-1. Delete the `node_modules` folder that `npm install` created: Square Cloud installs the dependencies itself.
-2. Select **all files inside the folder** (including `.env`, `.p12` and the hidden `.squarecloud` folder) and compress them into a new `.zip`. Compress the files, not the folder itself: `squarecloud.app` must be at the root of the zip.
-3. Open the [Square Cloud upload page](https://squarecloud.app/en/dashboard/new).
-4. Select the **zip** option and send your zip.
-5. Select **Web Publication** and use the same subdomain as your `SERVER_URL`, for example `my-evolution-api`.
-6. Click **Deploy** and wait a few minutes: the first start builds the project.
+1. Select **all files inside the folder**, including the hidden ones (their names start with a dot, like `.env`), and compress them into a new `.zip`. Compress the files, not the folder itself: `squarecloud.app` must be at the root of the zip.
+2. Open the [Square Cloud upload page](https://squarecloud.app/en/dashboard/new).
+3. Select the **zip** option and send your zip.
+4. Select **Web Publication**. Keep the suggested subdomain or choose your own, for example `my-evolution-api`: `SERVER_URL` and `CORS_ORIGIN` follow it.
+5. Click **Deploy** and wait a few minutes: the first start creates the database tables and builds the project.
 
 ![Uploading a project to Square Cloud](https://cdn.squarecloud.app/docs/articles/dashboard/uploading.gif)
 
-### 7️⃣ Open the manager
+### 6️⃣ Open the manager
 
-Open `https://my-evolution-api.squareweb.app/manager`, enter your `SERVER_URL` and `AUTHENTICATION_API_KEY`, and create your first WhatsApp instance.
+Open `https://<subdomain>.squareweb.app/manager`, enter your `SERVER_URL` and `AUTHENTICATION_API_KEY`, and create your first WhatsApp instance.
 
 📖 Need more details, like the optional Redis cache? Read the [full Evolution API guide](https://docs.squarecloud.app/en/tutorials/how-to-deploy-evolution-api) in the Square Cloud documentation.
 
-> ⚠️ **Updating from an older release?** Evolution API 2.3.7 adds a database migration: run step 5 against your database again before uploading the new version.
+> ⚠️ **Updating from an older release?** Releases before v1.2.0 shipped an example key in `.env`. If your app still uses it, generate a new key before updating: this version refuses to start with it. Database migrations now run on every start, so you no longer run them on your computer.
 
 ---
 
